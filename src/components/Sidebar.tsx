@@ -183,7 +183,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <p className="small">Tip: draw an AOI, set Home, tune heading/overlaps. Use auto-segment to split long runs by your battery cap.</p>
      
       {retro && (
-        <div className="small" style={{ marginTop: 8 }}>
+        <div className="construction-zone">
+          <img src="/retro/under_construction.gif" alt="Under Construction" />
+          <div className="small" style={{ color: '#ff0', fontWeight: 'bold' }}>UNDER CONSTRUCTION</div>
+          <img src="/retro/under_construction_worker.gif" alt="Worker" height="40" />
+        </div>
+      )}
+
+      {retro && (
+        <div className="retro-badges">
+          <img src="/retro/badge_best_viewed_800x600.gif" alt="800x600" />
+          <img src="/retro/badge_powered_by_frames.gif" alt="Powered by Frames" />
+        </div>
+      )}
+
+      {retro && (
+        <div className="small" style={{ marginTop: 8, textAlign: 'center' }}>
           <img src="/retro/guestbook.gif" height="80" alt="guestbook" />
           <img src="/retro/notepad.gif" height="60" alt="notepad" />
         </div>
