@@ -137,18 +137,19 @@ export const MapView: React.FC<MapViewProps> = ({
       center: [state.center[1], state.center[0]],
       zoom: 14,
       preserveDrawingBuffer: true,
-    })
+    } as any)
     mapRef.current = map
     if (typeof window !== 'undefined') (window as any).map = map
 
     // Initialize Draw control
+    let drawInstance: any = null
     try {
-      const draw = new MapboxDraw({
+      drawInstance = new MapboxDraw({
         displayControlsDefault: false,
         controls: { polygon: true, trash: true },
       })
-      drawRef.current = draw
-      map.addControl(draw as any, 'top-left')
+      drawRef.current = drawInstance
+      map.addControl(drawInstance as any, 'top-left')
     } catch (err) {
       console.error('Failed to initialize MapboxDraw:', err)
     }
@@ -166,7 +167,8 @@ export const MapView: React.FC<MapViewProps> = ({
 
     const updateAOIFromDraw = () => {
       try {
-        const feats = draw.getAll()
+        if (!drawInstance) return
+        const feats = drawInstance.getAll()
         const poly = feats.features.find((f: any) => f?.geometry?.type === 'Polygon') as
           | GeoJSON.Feature<GeoJSON.Polygon>
           | undefined
@@ -183,10 +185,10 @@ export const MapView: React.FC<MapViewProps> = ({
     map.on('draw.delete' as any, () => actions.setAoi(null))
 
     map.on('load', () => {
-      if (!map.getSource('grid')) map.addSource('grid', { type: 'geojson', data: gridGeoJSON })
-      if (!map.getSource('path')) map.addSource('path', { type: 'geojson', data: pathGeoJSON })
-      if (!map.getSource('path-entry')) map.addSource('path-entry', { type: 'geojson', data: entryGeoJSON })
-      if (!map.getSource('path-return')) map.addSource('path-return', { type: 'geojson', data: returnGeoJSON })
+      if (!map.getSource('grid')) map.addSource('grid', { type: 'geojson', data: gridGeoJSON as any })
+      if (!map.getSource('path')) map.addSource('path', { type: 'geojson', data: pathGeoJSON as any })
+      if (!map.getSource('path-entry')) map.addSource('path-entry', { type: 'geojson', data: entryGeoJSON as any })
+      if (!map.getSource('path-return')) map.addSource('path-return', { type: 'geojson', data: returnGeoJSON as any })
 
       map.addLayer({ id: 'grid-lines', type: 'line', source: 'grid', paint: { 'line-width': 2, 'line-color': '#0077ff', 'line-opacity': 0.5 } })
       map.addLayer({ id: 'path-line', type: 'line', source: 'path', paint: { 'line-width': 3, 'line-color': '#ff4d00', 'line-opacity': 0.95 } })
