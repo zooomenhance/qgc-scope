@@ -144,34 +144,6 @@ export const MapView: React.FC<MapViewProps> = ({
       actions.setCenter([c.lat, c.lng])
     })
 
-    const draw: any = new MapboxDraw({
-      displayControlsDefault: false,
-      controls: { polygon: true, trash: true },
-    })
-    map.addControl(draw as any, 'top-left')
-
-    map.on('draw.modechange' as any, (e: any) => {
-      if (String(e.mode).startsWith('draw_polygon')) map.dragPan.disable()
-      else map.dragPan.enable()
-    })
-
-    const updateAOIFromDraw = () => {
-      try {
-        const feats = draw.getAll()
-        const poly = feats.features.find((f: any) => f?.geometry?.type === 'Polygon') as
-          | GeoJSON.Feature<GeoJSON.Polygon>
-          | undefined
-        const ring = poly?.geometry?.coordinates?.[0]
-        if (!poly || !ring || ring.length < 4) actions.setAoi(null)
-        else actions.setAoi(poly.geometry)
-      } catch {
-        actions.setAoi(null)
-      }
-    }
-    map.on('draw.create' as any, updateAOIFromDraw)
-    map.on('draw.update' as any, updateAOIFromDraw)
-    map.on('draw.delete' as any, () => actions.setAoi(null))
-
     map.on('load', () => {
       if (!map.getSource('grid')) map.addSource('grid', { type: 'geojson', data: gridGeoJSON })
       if (!map.getSource('path')) map.addSource('path', { type: 'geojson', data: pathGeoJSON })
@@ -192,6 +164,104 @@ export const MapView: React.FC<MapViewProps> = ({
       })
 
       addRetro90sLayers(map, MAPTILER_KEY)
+
+      // Add Draw control AFTER other layers to keep it on top
+      const draw: any = new MapboxDraw({
+        displayControlsDefault: false,
+        controls: { polygon: true, trash: true },
+        // Custom style for better visibility in neon retro mode
+        styles: [
+          // ACTIVE (being drawn)
+          {
+            id: 'gl-draw-polygon-fill-active',
+            type: 'fill',
+            filter: ['all', ['==', '$type', 'Polygon'], ['!=', 'mode', 'static']],
+            paint: {
+              'fill-color': '#f0f',
+              'fill-outline-color': '#f0f',
+              'fill-opacity': 0.1,
+            },
+          },
+          {
+            id: 'gl-draw-polygon-stroke-active',
+            type: 'line',
+            filter: ['all', ['==', '$type', 'Polygon'], ['!=', 'mode', 'static']],
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: {
+              'line-color': '#f0f',
+              'line-dasharray': [0.2, 2],
+              'line-width': 4,
+            },
+          },
+          // INACTIVE (already drawn)
+          {
+            id: 'gl-draw-polygon-fill-static',
+            type: 'fill',
+            filter: ['all', ['==', '$type', 'Polygon'], ['==', 'mode', 'static']],
+            paint: {
+              'fill-color': '#0ff',
+              'fill-outline-color': '#0ff',
+              'fill-opacity': 0.05,
+            },
+          },
+          {
+            id: 'gl-draw-polygon-stroke-static',
+            type: 'line',
+            filter: ['all', ['==', '$type', 'Polygon'], ['==', 'mode', 'static']],
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: {
+              'line-color': '#0ff',
+              'line-width': 3,
+            },
+          },
+          // VERTICES
+          {
+            id: 'gl-draw-polygon-and-line-vertex-active',
+            type: 'circle',
+            filter: ['all', ['==', 'meta', 'vertex'], ['==', '$type', 'Point'], ['!=', 'mode', 'static']],
+            paint: {
+              'circle-radius': 6,
+              'circle-color': '#fff',
+              'circle-stroke-color': '#f0f',
+              'circle-stroke-width': 2,
+            },
+          },
+          // POINT (for point-based modes if any)
+          {
+            id: 'gl-draw-point-active',
+            type: 'circle',
+            filter: ['all', ['==', '$type', 'Point'], ['!=', 'mode', 'static']],
+            paint: {
+              'circle-radius': 8,
+              'circle-color': '#f0f',
+            },
+          },
+        ],
+      })
+      map.addControl(draw as any, 'top-left')
+
+      map.on('draw.modechange' as any, (e: any) => {
+        if (String(e.mode).startsWith('draw_polygon')) map.dragPan.disable()
+        else map.dragPan.enable()
+      })
+
+      const updateAOIFromDraw = () => {
+        try {
+          const feats = draw.getAll()
+          const poly = feats.features.find((f: any) => f?.geometry?.type === 'Polygon') as
+            | GeoJSON.Feature<GeoJSON.Polygon>
+            | undefined
+          const ring = poly?.geometry?.coordinates?.[0]
+          if (!poly || !ring || ring.length < 4) actions.setAoi(null)
+          else actions.setAoi(poly.geometry)
+        } catch {
+          actions.setAoi(null)
+        }
+      }
+      map.on('draw.create' as any, updateAOIFromDraw)
+      map.on('draw.update' as any, updateAOIFromDraw)
+      map.on('draw.delete' as any, () => actions.setAoi(null))
+
       // Trigger basemap update once loaded
       map.fire('basemap.update')
     })
