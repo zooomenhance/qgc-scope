@@ -150,15 +150,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div>Sidelap: {Math.round(state.sidelap * 100)}%</div>
         <div>Along-track trigger ≈ {state.along_m.toFixed(2)} m</div>
         <div>Across-track spacing ≈ {state.across_m.toFixed(2)} m</div>
-        <div><strong>GSD: {state.gsd_cm.toFixed(2)} cm/px</strong></div> 
+        <div><strong>GSD: {state.gsd_cm?.toFixed(2)} cm/px</strong></div> 
         <div>AOI: {state.aoi ? 'Yes (planning inside polygon)' : 'None (draw to plan)'} </div>
-        <div>Main path ≈ {(state.stats.mainPathDistance_m / 1000).toFixed(2)} km</div>
-        <div>Transit (to/from home) ≈ {(state.stats.entryReturnDistance_m / 1000).toFixed(2)} km</div>
-        <div><strong>Total distance</strong> ≈ {(state.stats.totalDistance_m / 1000).toFixed(2)} km</div>
-        <div>AOI area: {state.aoi ? `${state.stats.aoiArea.acres.toFixed(2)} ac` : '—'}</div>
-        <div>Est. flight time ≈ {state.stats.estTime_min.toFixed(1)} min</div>
-        <div>Photos ≈ {state.stats.photoCount}</div>
-        {state.autoSegment && (
+        <div>Main path ≈ {(state.stats?.mainPathDistance_m / 1000).toFixed(2)} km</div>
+        <div>Transit (to/from home) ≈ {(state.stats?.entryReturnDistance_m / 1000).toFixed(2)} km</div>
+        <div><strong>Total distance</strong> ≈ {(state.stats?.totalDistance_m / 1000).toFixed(2)} km</div>
+        <div>AOI area: {state.aoi ? `${state.stats?.aoiArea?.acres.toFixed(2)} ac` : '—'}</div>
+        <div>Est. flight time ≈ {state.stats?.estTime_min?.toFixed(1)} min</div>
+        <div>Photos ≈ {state.stats?.photoCount}</div>
+        {state.autoSegment && state.segments && (
           <>
             <div style={{ marginTop: 6 }}><strong>Segments: {state.segments.length}</strong></div>
             <ul className="small" style={{ margin: '6px 0 0 16px' }}>

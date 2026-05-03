@@ -88,11 +88,12 @@ export const MapView: React.FC<MapViewProps> = ({
   state, actions, basemap, mapRef, homeMarkerRef
 }) => {
   const mapContainer = useRef<HTMLDivElement | null>(null)
+  const drawRef = useRef<any>(null)
   const segLayerIdsRef = useRef<string[]>([])
 
   const gridGeoJSON = useMemo(() => ({
     type: 'FeatureCollection',
-    features: state.allLegs.map((ln: LatLon[]) => ({
+    features: (state.allLegs || []).map((ln: LatLon[]) => ({
       type: 'Feature',
       properties: {},
       geometry: { type: 'LineString', coordinates: ln.map(([lat, lon]) => [lon, lat]) },
@@ -101,21 +102,21 @@ export const MapView: React.FC<MapViewProps> = ({
 
   const pathGeoJSON = useMemo(() => ({
     type: 'FeatureCollection',
-    features: state.orientedPathLonLat.length
+    features: state.orientedPathLonLat?.length
       ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: state.orientedPathLonLat } }]
       : [],
   }), [state.orientedPathLonLat])
 
   const entryGeoJSON = useMemo(() => ({
     type: 'FeatureCollection',
-    features: state.entryCoords.length
+    features: state.entryCoords?.length
       ? [{ type: 'Feature', properties: { role: 'entry' }, geometry: { type: 'LineString', coordinates: state.entryCoords } }]
       : [],
   }), [state.entryCoords])
 
   const returnGeoJSON = useMemo(() => ({
     type: 'FeatureCollection',
-    features: state.returnCoords.length
+    features: state.returnCoords?.length
       ? [{ type: 'Feature', properties: { role: 'return' }, geometry: { type: 'LineString', coordinates: state.returnCoords } }]
       : [],
   }), [state.returnCoords])
@@ -138,11 +139,44 @@ export const MapView: React.FC<MapViewProps> = ({
       preserveDrawingBuffer: true,
     })
     mapRef.current = map
+    if (typeof window !== 'undefined') (window as any).map = map
 
+    // Initialize Draw control
+    const draw = new MapboxDraw({
+      displayControlsDefault: false,
+      controls: { polygon: true, trash: true },
+    })
+    drawRef.current = draw
+    map.addControl(draw as any, 'top-left')
+
+    // Event listeners
     map.on('moveend', () => {
       const c = map.getCenter()
       actions.setCenter([c.lat, c.lng])
     })
+
+    map.on('draw.modechange' as any, (e: any) => {
+      if (String(e.mode).startsWith('draw_polygon')) map.dragPan.disable()
+      else map.dragPan.enable()
+    })
+
+    const updateAOIFromDraw = () => {
+      try {
+        const feats = draw.getAll()
+        const poly = feats.features.find((f: any) => f?.geometry?.type === 'Polygon') as
+          | GeoJSON.Feature<GeoJSON.Polygon>
+          | undefined
+        const ring = poly?.geometry?.coordinates?.[0]
+        if (!poly || !ring || ring.length < 4) actions.setAoi(null)
+        else actions.setAoi(poly.geometry)
+      } catch (err) {
+        console.error('Draw AOI update error:', err)
+        actions.setAoi(null)
+      }
+    }
+    map.on('draw.create' as any, updateAOIFromDraw)
+    map.on('draw.update' as any, updateAOIFromDraw)
+    map.on('draw.delete' as any, () => actions.setAoi(null))
 
     map.on('load', () => {
       if (!map.getSource('grid')) map.addSource('grid', { type: 'geojson', data: gridGeoJSON })
@@ -164,118 +198,24 @@ export const MapView: React.FC<MapViewProps> = ({
       })
 
       addRetro90sLayers(map, MAPTILER_KEY)
-
-      // Add Draw control AFTER other layers to keep it on top
-      const draw: any = new MapboxDraw({
-        displayControlsDefault: false,
-        controls: { polygon: true, trash: true },
-        // Custom style for better visibility in neon retro mode
-        styles: [
-          // ACTIVE (being drawn)
-          {
-            id: 'gl-draw-polygon-fill-active',
-            type: 'fill',
-            filter: ['all', ['==', '$type', 'Polygon'], ['!=', 'mode', 'static']],
-            paint: {
-              'fill-color': '#f0f',
-              'fill-outline-color': '#f0f',
-              'fill-opacity': 0.1,
-            },
-          },
-          {
-            id: 'gl-draw-polygon-stroke-active',
-            type: 'line',
-            filter: ['all', ['==', '$type', 'Polygon'], ['!=', 'mode', 'static']],
-            layout: { 'line-cap': 'round', 'line-join': 'round' },
-            paint: {
-              'line-color': '#f0f',
-              'line-dasharray': [0.2, 2],
-              'line-width': 4,
-            },
-          },
-          // INACTIVE (already drawn)
-          {
-            id: 'gl-draw-polygon-fill-static',
-            type: 'fill',
-            filter: ['all', ['==', '$type', 'Polygon'], ['==', 'mode', 'static']],
-            paint: {
-              'fill-color': '#0ff',
-              'fill-outline-color': '#0ff',
-              'fill-opacity': 0.05,
-            },
-          },
-          {
-            id: 'gl-draw-polygon-stroke-static',
-            type: 'line',
-            filter: ['all', ['==', '$type', 'Polygon'], ['==', 'mode', 'static']],
-            layout: { 'line-cap': 'round', 'line-join': 'round' },
-            paint: {
-              'line-color': '#0ff',
-              'line-width': 3,
-            },
-          },
-          // VERTICES
-          {
-            id: 'gl-draw-polygon-and-line-vertex-active',
-            type: 'circle',
-            filter: ['all', ['==', 'meta', 'vertex'], ['==', '$type', 'Point'], ['!=', 'mode', 'static']],
-            paint: {
-              'circle-radius': 6,
-              'circle-color': '#fff',
-              'circle-stroke-color': '#f0f',
-              'circle-stroke-width': 2,
-            },
-          },
-          // POINT (for point-based modes if any)
-          {
-            id: 'gl-draw-point-active',
-            type: 'circle',
-            filter: ['all', ['==', '$type', 'Point'], ['!=', 'mode', 'static']],
-            paint: {
-              'circle-radius': 8,
-              'circle-color': '#f0f',
-            },
-          },
-        ],
-      })
-      map.addControl(draw as any, 'top-left')
-
-      map.on('draw.modechange' as any, (e: any) => {
-        if (String(e.mode).startsWith('draw_polygon')) map.dragPan.disable()
-        else map.dragPan.enable()
-      })
-
-      const updateAOIFromDraw = () => {
-        try {
-          const feats = draw.getAll()
-          const poly = feats.features.find((f: any) => f?.geometry?.type === 'Polygon') as
-            | GeoJSON.Feature<GeoJSON.Polygon>
-            | undefined
-          const ring = poly?.geometry?.coordinates?.[0]
-          if (!poly || !ring || ring.length < 4) actions.setAoi(null)
-          else actions.setAoi(poly.geometry)
-        } catch {
-          actions.setAoi(null)
-        }
-      }
-      map.on('draw.create' as any, updateAOIFromDraw)
-      map.on('draw.update' as any, updateAOIFromDraw)
-      map.on('draw.delete' as any, () => actions.setAoi(null))
-
-      // Trigger basemap update once loaded
-      map.fire('basemap.update')
     })
 
-    return () => { map.remove(); mapRef.current = null; homeMarkerRef.current = null }
+    return () => { 
+      if (mapRef.current) mapRef.current.remove()
+      mapRef.current = null 
+      homeMarkerRef.current = null 
+    }
   }, [])
 
   useEffect(() => {
     const map = mapRef.current
     if (!map || !map.isStyleLoaded()) return
-    ;(map.getSource('grid') as GeoJSONSource | undefined)?.setData(gridGeoJSON as any)
-    ;(map.getSource('path') as GeoJSONSource | undefined)?.setData(pathGeoJSON as any)
-    ;(map.getSource('path-entry') as GeoJSONSource | undefined)?.setData(entryGeoJSON as any)
-    ;(map.getSource('path-return') as GeoJSONSource | undefined)?.setData(returnGeoJSON as any)
+    try {
+      ;(map.getSource('grid') as GeoJSONSource | undefined)?.setData(gridGeoJSON as any)
+      ;(map.getSource('path') as GeoJSONSource | undefined)?.setData(pathGeoJSON as any)
+      ;(map.getSource('path-entry') as GeoJSONSource | undefined)?.setData(entryGeoJSON as any)
+      ;(map.getSource('path-return') as GeoJSONSource | undefined)?.setData(returnGeoJSON as any)
+    } catch (e) { console.error('Map source update error:', e) }
   }, [gridGeoJSON, pathGeoJSON, entryGeoJSON, returnGeoJSON])
 
   useEffect(() => {
@@ -335,7 +275,7 @@ export const MapView: React.FC<MapViewProps> = ({
     })
     segLayerIdsRef.current = []
 
-    if (!state.autoSegment) return
+    if (!state.autoSegment || !state.segments) return
 
     state.segments.forEach((seg: any, i: number) => {
       const id = `seg-${i + 1}`
@@ -343,7 +283,7 @@ export const MapView: React.FC<MapViewProps> = ({
       const color = SEG_COLORS[i % SEG_COLORS.length]
       const gj = {
         type: 'FeatureCollection',
-        features: seg.pathLatLon.length
+        features: seg.pathLatLon?.length
           ? [{ type: 'Feature', properties: { seg: i + 1 }, geometry: { type: 'LineString', coordinates: seg.pathLatLon.map(([lat, lon]: any) => [lon, lat]) } }]
           : [],
       } as GeoJSON.FeatureCollection
