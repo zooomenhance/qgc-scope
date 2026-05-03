@@ -182,11 +182,20 @@ export function makePlan(opts: MakePlanOptions): QgcPlan {
 export const Cameras = {
   Mavic3T_Wide: {
     name: 'Mavic 3T Wide',
-    sensorWidth_mm: 6.3,
-    sensorHeight_mm: 4.7,
-    focalLength_mm: 4.5,
+    sensorWidth_mm: 5.32,
+    sensorHeight_mm: 4.4,
+    focalLength_mm: 6.66,
     imageWidth_px: 4000,
     imageHeight_px: 3000,
+  } as Camera,
+
+  Mavic3T_Thermal: {
+    name: 'Mavic 3T Thermal',
+    sensorWidth_mm: 10.88,
+    sensorHeight_mm: 8.705,
+    focalLength_mm: 9.1,
+    imageWidth_px: 640,
+    imageHeight_px: 512,
   } as Camera,
 
   Phantom4Pro: {
@@ -198,12 +207,21 @@ export const Cameras = {
     imageHeight_px: 3648,
   } as Camera,
 
-  Mavic3T_Tele: {
-    name: 'Mavic 3T Tele',
-    sensorWidth_mm: 4.5,
-    sensorHeight_mm: 3.4,
-    focalLength_mm: 162, // telephoto lens
-    imageWidth_px: 4000,
-    imageHeight_px: 3000,
+    Sony_Lr1_35mm: {
+    name: 'Sony LR1 35mm',
+    sensorWidth_mm: 35.9,
+    sensorHeight_mm: 24,
+    focalLength_mm: 35,
+    imageWidth_px: 7952,
+    imageHeight_px: 5304,
+  } as Camera,
+
+      Sony_Lr1_24mm: {
+    name: 'Sony LR1 24mm',
+    sensorWidth_mm: 35.9,
+    sensorHeight_mm: 24,
+    focalLength_mm: 24,
+    imageWidth_px: 7952,
+    imageHeight_px: 5304,
   } as Camera,
 }
