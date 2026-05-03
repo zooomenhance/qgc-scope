@@ -142,12 +142,16 @@ export const MapView: React.FC<MapViewProps> = ({
     if (typeof window !== 'undefined') (window as any).map = map
 
     // Initialize Draw control
-    const draw = new MapboxDraw({
-      displayControlsDefault: false,
-      controls: { polygon: true, trash: true },
-    })
-    drawRef.current = draw
-    map.addControl(draw as any, 'top-left')
+    try {
+      const draw = new MapboxDraw({
+        displayControlsDefault: false,
+        controls: { polygon: true, trash: true },
+      })
+      drawRef.current = draw
+      map.addControl(draw as any, 'top-left')
+    } catch (err) {
+      console.error('Failed to initialize MapboxDraw:', err)
+    }
 
     // Event listeners
     map.on('moveend', () => {

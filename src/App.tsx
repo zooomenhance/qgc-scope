@@ -1,5 +1,6 @@
 // src/App.tsx
 import React, { useEffect, useRef, useState } from 'react'
+import './styles.css'
 import { Sidebar } from './components/Sidebar'
 import { MapView } from './components/MapView'
 import { useMission } from './hooks/useMission'
